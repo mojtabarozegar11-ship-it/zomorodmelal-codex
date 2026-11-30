@@ -79,8 +79,11 @@ jobs:
           ssh -p "$CPANEL_SSH_PORT" "$CPANEL_SSH_USER@$CPANEL_SSH_HOST" "APP_ROOT='$CPANEL_APP_ROOT' bash -s" <<'REMOTE'
           set -euo pipefail
           : "${APP_ROOT:?CPANEL_APP_ROOT is required}"
-          RELEASE_DIR="$HOME/.zomorodmelal-release-$(date +%Y%m%d%H%M%S)"
-          mkdir -p "$RELEASE_DIR"
+          DEPLOY_ID="$(date +%Y%m%d%H%M%S)"
+          RELEASE_DIR="$HOME/.zomorodmelal-release-$DEPLOY_ID"
+          BACKUP_DIR="$HOME/.zomorodmelal-backups"
+          BACKUP_FILE="$BACKUP_DIR/app-root-$DEPLOY_ID.tar.gz"
+          mkdir -p "$RELEASE_DIR" "$BACKUP_DIR"
           unzip -q "$HOME/ZOMORODMEL.IR.zip" -d "$RELEASE_DIR"
           APP_SOURCE="$RELEASE_DIR/zomorodmelal-app"
           test -f "$APP_SOURCE/manage.py"
@@ -89,6 +92,15 @@ jobs:
           case "$APP_ROOT" in */public_html|*/public_html/*) echo "Refusing public_html deployment root"; exit 1;; esac
 
           mkdir -p "$APP_ROOT"
+          if [ ! -d "$APP_ROOT" ] || [ -L "$APP_ROOT" ]; then
+            echo "Application root must be a real directory"
+            exit 1
+          fi
+          if [ -d "$APP_ROOT" ]; then
+            tar -czf "$BACKUP_FILE" --exclude='./.venv' --exclude='./tmp' -C "$(dirname "$APP_ROOT")" "$(basename "$APP_ROOT")"
+            test -s "$BACKUP_FILE"
+            echo "Application backup created: $BACKUP_FILE"
+          fi
           if [ ! -x "$APP_ROOT/.venv/bin/python" ]; then
             python3.11 -m venv "$APP_ROOT/.venv"
           fi
@@ -97,13 +109,15 @@ jobs:
           "$APP_ROOT/.venv/bin/python" -m pip install -r "$APP_SOURCE/requirements-host.txt"
 
           cd "$APP_SOURCE"
+          export DJANGO_DB_PATH="$APP_ROOT/db.sqlite3"
+          export DJANGO_STATIC_ROOT="$APP_ROOT/staticfiles"
           "$APP_ROOT/.venv/bin/python" manage.py check
           "$APP_ROOT/.venv/bin/python" manage.py migrate
           "$APP_ROOT/.venv/bin/python" manage.py collectstatic --noinput
           "$APP_ROOT/.venv/bin/python" -c "import config.wsgi; import passenger_wsgi; print('WSGI OK')"
 
           mkdir -p "$APP_ROOT/tmp"
-          find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp -exec rm -rf {} +
+          find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp ! -name db.sqlite3 ! -name media -exec rm -rf {} +
           cp -a "$APP_SOURCE/." "$APP_ROOT/"
           touch "$APP_ROOT/tmp/restart.txt"
 
