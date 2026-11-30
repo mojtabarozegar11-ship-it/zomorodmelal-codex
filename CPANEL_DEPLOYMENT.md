@@ -1,11 +1,20 @@
-# راهنمای نصب نهایی زمرد ملل روی Pars Web Server / cPanel
+# راهنمای نصب زمرد ملل روی Pars Web Server / cPanel
+
+> **وضعیت تولید — ۳۰ نوامبر ۲۰۲۶: توقف انتشار جایگزین**
+>
+> این مخزن یک برنامهٔ Django مستقل است و نسخهٔ در حال سرویس‌دهی سایت نیست. بررسی زنده نشان داد دامنه از برنامهٔ قدیمی‌تر Saeit سرویس می‌گیرد. این بسته فقط ۷ مسیر مشترک با مخزن Saeit دارد و جایگزینی مستقیم آن می‌تواند قابلیت‌ها یا داده‌های فعلی را از دسترس خارج کند.
+>
+> مسیر قدیمی `/home/zomorodm/zomorodmelal-app` تأیید نشده و نباید استفاده شود. این برنامه را روی ریشهٔ برنامهٔ فعلی یا `public_html` نصب نکنید. ابتدا باید یک Passenger application مستقل، پایگاه دادهٔ مستقل و مسیر آزمایشی جداگانه ایجاد و تأیید شود. هیچ تعویض دامنه یا مهاجرت پایگاه داده‌ای در این مرحله مجاز نیست.
+>
+> Workflow انتشار اکنون عمداً فقط با اجرای دستی، ورودی `confirm_cutover=ENABLE` و متغیر مخزن `ZOMOROD_CODEX_PRODUCTION_READY=true` قابل اجراست؛ علاوه بر آن، نگاشت Passenger باید به ریشهٔ اختصاصی این برنامه اشاره کند. تا پیش از تکمیل این پیش‌نیازها، متغیر را فعال نکنید.
+
 
 این نسخه برای اجرای Django با Passenger آماده شده است.
 
 ## قرارداد اجرای تولید و cPanel
 
 - دامنه: `https://zomorodmelal.ir`
-- Application Root: `/home/zomorodm/zomorodmelal-app`
+- Application Root: پس از ایجاد Passenger application مستقل، مسیر اختصاصی زیر Home؛ هنوز provision نشده است.
 - Python App root must expose `manage.py` and `passenger_wsgi.py` directly
 - Startup File: `passenger_wsgi.py`
 - Entry Point: `application`
@@ -50,7 +59,7 @@ DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DBNAME
 از Terminal/SSH هاست:
 
 ```bash
-cd /home/zomorodm/zomorodmelal-app
+cd "$HOME/zomorodmelal-app"
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -76,12 +85,12 @@ touch tmp/restart.txt
 در بخش Setup Python App:
 
 - Python version = 3.11.x
-- Application root = `zomorodmelal-app`
-- Application URL = `https://zomorodmelal.ir`
+- Application root = `zomorodmelal-app` فقط پس از provision مستقل و بررسی مسیر
+- Application URL = مسیر جداگانهٔ تأییدشده؛ دامنهٔ اصلی فعلاً به برنامهٔ فعلی متصل است و نباید اینجا جایگزین شود.
 - Startup file = `passenger_wsgi.py`
 - Entry point = `application`
 
-پس از هر تغییر کد، Restart Application را انجام دهید.
+پس از هر تغییر کد، Restart فقط همان برنامهٔ مستقل را انجام دهید. Restart برنامهٔ فعلی سایت در این مرحله ممنوع است.
 
 ## تست نهایی
 
