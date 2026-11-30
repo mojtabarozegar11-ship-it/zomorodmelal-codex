@@ -35,8 +35,10 @@ jobs:
           for v in CPANEL_SSH_HOST CPANEL_SSH_PORT CPANEL_SSH_USER CPANEL_SSH_PRIVATE_KEY CPANEL_SSH_KNOWN_HOSTS CPANEL_APP_ROOT; do
             test -n "${!v}" || { echo "Missing secret: $v"; exit 1; }
           done
-          test "$CPANEL_APP_ROOT" = "ZOMORODMELAL_DEDICATED_APP_ROOT"
-            || { echo "Refusing unverified application root; provision a dedicated Passenger app first."; exit 1; }
+          case "$CPANEL_APP_ROOT" in
+            */zomorodmelal-app) ;;
+            *) echo "Refusing unverified application root; provision a dedicated Passenger app first."; exit 1 ;;
+          esac
         env:
           CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
           CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
