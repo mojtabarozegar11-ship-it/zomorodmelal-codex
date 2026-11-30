@@ -133,7 +133,7 @@ jobs:
 
           mkdir -p "$APP_ROOT/tmp"
           find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp ! -name db.sqlite3 ! -name media ! -name staticfiles -exec rm -rf {} +
-          find "$APP_SOURCE" -mindepth 1 -maxdepth 1 ! -name db.sqlite3 -exec cp -a {} "$APP_ROOT/" \\;
+          find "$APP_SOURCE" -mindepth 1 -maxdepth 1 ! -name db.sqlite3 -exec cp -a {} "$APP_ROOT/" \;
           touch "$APP_ROOT/tmp/restart.txt"
           HOMEPAGE_HTML="$(curl --fail --silent --show-error --location --max-time 30 https://zomorodmelal.ir/)"
           [[ "$HOMEPAGE_HTML" == *"زمرد ملل؛ هوش زنده زمین"* ]] || { echo "Live homepage content check failed"; exit 1; }
