@@ -135,7 +135,8 @@ jobs:
           find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp ! -name db.sqlite3 ! -name media ! -name staticfiles -exec rm -rf {} +
           cp -a "$APP_SOURCE/." "$APP_ROOT/"
           touch "$APP_ROOT/tmp/restart.txt"
-          curl --fail --silent --show-error --location --max-time 30 https://zomorodmelal.ir/ | grep -q "زمرد ملل؛ هوش زنده زمین"
+          HOMEPAGE_HTML="$(curl --fail --silent --show-error --location --max-time 30 https://zomorodmelal.ir/)"
+          [[ "$HOMEPAGE_HTML" == *"زمرد ملل؛ هوش زنده زمین"* ]] || { echo "Live homepage content check failed"; exit 1; }
 
           rm -f "$HOME/ZOMORODMEL.IR.zip"
           rm -rf "$RELEASE_DIR"
