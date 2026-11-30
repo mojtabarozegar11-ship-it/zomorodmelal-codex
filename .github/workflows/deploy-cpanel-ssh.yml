@@ -79,8 +79,11 @@ jobs:
           ssh -p "$CPANEL_SSH_PORT" "$CPANEL_SSH_USER@$CPANEL_SSH_HOST" "APP_ROOT='$CPANEL_APP_ROOT' bash -s" <<'REMOTE'
           set -euo pipefail
           : "${APP_ROOT:?CPANEL_APP_ROOT is required}"
-          RELEASE_DIR="$HOME/.zomorodmelal-release-$(date +%Y%m%d%H%M%S)"
-          mkdir -p "$RELEASE_DIR"
+          DEPLOY_ID="$(date +%Y%m%d%H%M%S)"
+          RELEASE_DIR="$HOME/.zomorodmelal-release-$DEPLOY_ID"
+          BACKUP_DIR="$HOME/.zomorodmelal-backups"
+          BACKUP_FILE="$BACKUP_DIR/app-root-$DEPLOY_ID.tar.gz"
+          mkdir -p "$RELEASE_DIR" "$BACKUP_DIR"
           unzip -q "$HOME/ZOMORODMEL.IR.zip" -d "$RELEASE_DIR"
           APP_SOURCE="$RELEASE_DIR/zomorodmelal-app"
           test -f "$APP_SOURCE/manage.py"
@@ -88,7 +91,41 @@ jobs:
           test -f "$APP_SOURCE/requirements-host.txt"
           case "$APP_ROOT" in */public_html|*/public_html/*) echo "Refusing public_html deployment root"; exit 1;; esac
 
+          if [ -L "$APP_ROOT" ]; then
+            echo "Application root must not be a symlink"
+            exit 1
+          fi
           mkdir -p "$APP_ROOT"
+          if [ -n "$(find "$APP_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+            tar -czf "$BACKUP_FILE" --exclude="$(basename "$APP_ROOT")/.venv" --exclude="$(basename "$APP_ROOT")/tmp" -C "$(dirname "$APP_ROOT")" "$(basename "$APP_ROOT")"
+            test -s "$BACKUP_FILE"
+            echo "Application backup created: $BACKUP_FILE"
+          else
+            echo "Refusing deployment: application root is empty; no rollback snapshot can be created."
+            exit 1
+          fi
+          rollback_deploy() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              if [ ! -s "$BACKUP_FILE" ]; then
+                echo "CRITICAL: deployment failed and no valid rollback archive exists: $BACKUP_FILE"
+                exit 90
+              fi
+              echo "Deployment failed; restoring previous application from $BACKUP_FILE"
+              set +e
+              find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp -exec rm -rf {} +
+              tar -xzf "$BACKUP_FILE" -C "$(dirname "$APP_ROOT")"
+              restore_rc=$?
+              if [ "$restore_rc" -ne 0 ]; then
+                echo "CRITICAL: rollback archive restore failed (exit $restore_rc). Manual host recovery required."
+                exit 91
+              fi
+              mkdir -p "$APP_ROOT/tmp"
+              touch "$APP_ROOT/tmp/restart.txt"
+            fi
+            exit "$rc"
+          }
+          trap rollback_deploy EXIT
           if [ ! -x "$APP_ROOT/.venv/bin/python" ]; then
             python3.11 -m venv "$APP_ROOT/.venv"
           fi
@@ -97,18 +134,25 @@ jobs:
           "$APP_ROOT/.venv/bin/python" -m pip install -r "$APP_SOURCE/requirements-host.txt"
 
           cd "$APP_SOURCE"
+          export DJANGO_DB_PATH="$APP_ROOT/db.sqlite3"
+          export DJANGO_STATIC_ROOT="$APP_ROOT/staticfiles"
           "$APP_ROOT/.venv/bin/python" manage.py check
+          "$APP_ROOT/.venv/bin/python" manage.py check --deploy
+          "$APP_ROOT/.venv/bin/python" manage.py test apps.site --verbosity 2
           "$APP_ROOT/.venv/bin/python" manage.py migrate
           "$APP_ROOT/.venv/bin/python" manage.py collectstatic --noinput
           "$APP_ROOT/.venv/bin/python" -c "import config.wsgi; import passenger_wsgi; print('WSGI OK')"
 
           mkdir -p "$APP_ROOT/tmp"
-          find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp -exec rm -rf {} +
-          cp -a "$APP_SOURCE/." "$APP_ROOT/"
+          find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp ! -name db.sqlite3 ! -name media ! -name staticfiles -exec rm -rf {} +
+          find "$APP_SOURCE" -mindepth 1 -maxdepth 1 ! -name db.sqlite3 -exec cp -a {} "$APP_ROOT/" \;
           touch "$APP_ROOT/tmp/restart.txt"
+          HOMEPAGE_HTML="$(curl --fail --silent --show-error --location --max-time 30 https://zomorodmelal.ir/)"
+          [[ "$HOMEPAGE_HTML" == *"زمرد ملل؛ هوش زنده زمین"* ]] || { echo "Live homepage content check failed"; exit 1; }
 
           rm -f "$HOME/ZOMORODMEL.IR.zip"
           rm -rf "$RELEASE_DIR"
+          trap - EXIT
           REMOTE
 
       - name: HTTPS smoke test

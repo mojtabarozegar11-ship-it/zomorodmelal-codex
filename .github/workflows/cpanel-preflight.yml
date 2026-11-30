@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash -n scripts/verify_cpanel_layout.py
+          python -m py_compile scripts/verify_cpanel_layout.py
           rm -rf package
           mkdir -p package/zomorodmelal-app
           cp -a django_project/. package/zomorodmelal-app/
