@@ -18,3 +18,4 @@ class SiteContractTests(SimpleTestCase):
         self.assertContains(response, "چشم‌انداز علمی و فناوری")
         self.assertContains(response, "زنجیره یکپارچه ارزش")
         self.assertContains(response, "ادعای وجود آزمایشگاه")
+        self.assertContains(response, 'href="/services/"')
