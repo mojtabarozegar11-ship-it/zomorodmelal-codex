@@ -100,14 +100,26 @@ jobs:
             tar -czf "$BACKUP_FILE" --exclude="$(basename "$APP_ROOT")/.venv" --exclude="$(basename "$APP_ROOT")/tmp" -C "$(dirname "$APP_ROOT")" "$(basename "$APP_ROOT")"
             test -s "$BACKUP_FILE"
             echo "Application backup created: $BACKUP_FILE"
+          else
+            echo "Refusing deployment: application root is empty; no rollback snapshot can be created."
+            exit 1
           fi
           rollback_deploy() {
             rc=$?
-            if [ "$rc" -ne 0 ] && [ -s "$BACKUP_FILE" ]; then
+            if [ "$rc" -ne 0 ]; then
+              if [ ! -s "$BACKUP_FILE" ]; then
+                echo "CRITICAL: deployment failed and no valid rollback archive exists: $BACKUP_FILE"
+                exit 90
+              fi
               echo "Deployment failed; restoring previous application from $BACKUP_FILE"
               set +e
               find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp -exec rm -rf {} +
               tar -xzf "$BACKUP_FILE" -C "$(dirname "$APP_ROOT")"
+              restore_rc=$?
+              if [ "$restore_rc" -ne 0 ]; then
+                echo "CRITICAL: rollback archive restore failed (exit $restore_rc). Manual host recovery required."
+                exit 91
+              fi
               mkdir -p "$APP_ROOT/tmp"
               touch "$APP_ROOT/tmp/restart.txt"
             fi
