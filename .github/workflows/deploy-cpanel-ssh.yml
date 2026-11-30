@@ -97,7 +97,7 @@ jobs:
           fi
           mkdir -p "$APP_ROOT"
           if [ -n "$(find "$APP_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
-            tar -czf "$BACKUP_FILE" --exclude='./.venv' --exclude='./tmp' -C "$(dirname "$APP_ROOT")" "$(basename "$APP_ROOT")"
+            tar -czf "$BACKUP_FILE" --exclude="$(basename "$APP_ROOT")/.venv" --exclude="$(basename "$APP_ROOT")/tmp" -C "$(dirname "$APP_ROOT")" "$(basename "$APP_ROOT")"
             test -s "$BACKUP_FILE"
             echo "Application backup created: $BACKUP_FILE"
           fi
@@ -135,6 +135,7 @@ jobs:
           find "$APP_ROOT" -mindepth 1 -maxdepth 1 ! -name .venv ! -name tmp ! -name db.sqlite3 ! -name media ! -name staticfiles -exec rm -rf {} +
           cp -a "$APP_SOURCE/." "$APP_ROOT/"
           touch "$APP_ROOT/tmp/restart.txt"
+          curl --fail --silent --show-error --location --max-time 30 https://zomorodmelal.ir/ | grep -q "زمرد ملل؛ هوش زنده زمین"
 
           rm -f "$HOME/ZOMORODMEL.IR.zip"
           rm -rf "$RELEASE_DIR"
