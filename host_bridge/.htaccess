@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(?!health\.php$).+">
+    Require all denied
+</FilesMatch>
