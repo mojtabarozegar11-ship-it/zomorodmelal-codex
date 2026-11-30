@@ -51,7 +51,7 @@ checks = {
         "/home/zomorodm/zomorodmelal-app",
         "passenger_wsgi.py",
         "Entry Point",
-        "Python: `3.11.x`",
+        "Python: 3.11.x",
         "manage.py check --deploy",
         "manage.py migrate",
         "collectstatic --noinput",
